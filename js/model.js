@@ -329,7 +329,7 @@ function appendSamples() {
 const alertsFor = (p, point) => {
   const level = status(p, point);
   const rain = point.type === "RAIN" ? rainLevel(point) : 0;
-  return [["instrument", level, latestMeasurement(p, point).value], ["rain", rain, point.type === "RAIN" ? rainfall(point, 24) : 0]];
+  return [["instrument", point.type === "RAIN" && level !== 4 ? 0 : level, latestMeasurement(p, point).value], ["rain", rain, point.type === "RAIN" ? rainfall(point, 24) : 0]];
 };
 export const active = (alarm) => alarm.stage === "new" || alarm.stage === "ack";
 export const alarms = (p) => Object.values(state.alarms).filter((a) => !p || a.project === p.id).sort((a, b) => b.time - a.time || b.level - a.level);
@@ -355,13 +355,29 @@ export function reconcile() {
       const previous = lastByType.get(prefix);
       if (!level && !previous) continue;
       if (previous?.condition === level) continue;
+      if (previous && active(previous) && level) {
+        // 同一支儀器已有處置中的警報：在原警報單上更新，不重複開單；等級升高才需重新確認。
+        additions.push({ p, point, previous, update: true, kind, level, value });
+        continue;
+      }
       const id = prefix + ((previous?.sequence ?? 0) + 1);
       additions.push({ p, point, previous, id, kind, level, value });
     }
   }
   if (!additions.length) return;
   transact((next) => {
-    for (const { p, point, previous, id, kind, level, value } of additions) {
+    for (const { p, point, previous, id, kind, level, value, update } of additions) {
+      if (update) {
+        const old = next.alarms[previous.id];
+        const up = level > old.level && level !== 4;
+        old.condition = level;
+        old.value = value;
+        if (up) { old.level = level; old.stage = "new"; old.time = now; }
+        old.timeline.push({ user: "監測系統", time: now, action: up ? "等級升高" : "條件更新",
+          note: up ? `升級為${statuses[level][0]}，請重新確認處置。` : `目前為${statuses[level][0]}。` });
+        if (up) addNotifications(next, old);
+        continue;
+      }
       const message = kind === "rain" ? `道路累積雨量達${statuses[level][0]}值${level === 3 ? "，建議封路" : ""}（示範值）。`
         : level === 4 ? "通訊中斷，暫無最新讀值。" : `${point.config.name}達${statuses[level][0]}條件。`;
       if (previous) {
@@ -400,4 +416,22 @@ export function advance() {
   catch { /* Live readings remain available if browser storage is full. */ }
 }
 appendSamples();
-try { reconcile(); } catch { /* The application can still render in read-only storage conditions. */ }
+try { reconcile(); triageSeed(); } catch { /* The application can still render in read-only storage conditions. */ }
+
+// 首次載入時模擬「值班工程師已處理過的歷史警報」，只留下需要立即處置的警報為待確認。
+function triageSeed() {
+  if (state.seeded) return;
+  transact((next) => {
+    next.seeded = true;
+    const keepFirstAlert = new Set();
+    for (const alarm of Object.values(next.alarms).sort((a, b) => b.level - a.level)) {
+      if (alarm.stage !== "new") continue;
+      const keep = alarm.kind === "instrument" && (alarm.level === 3 || (alarm.level === 2 && !keepFirstAlert.has(alarm.project)));
+      if (alarm.level === 2 && keep) keepFirstAlert.add(alarm.project);
+      if (keep) continue;
+      alarm.stage = "ack";
+      alarm.timeline.push({ user: "值班工程師（示範）", time: alarm.time + 40 * 60 * 1000, action: "已確認",
+        note: alarm.level === 4 ? "已派員檢查通訊模組與電池，待現場回報。" : alarm.kind === "rain" ? "已通知養護單位加強巡查，持續觀察雨勢。" : "已現場巡查，變位趨勢持續觀察中。" });
+    }
+  });
+}

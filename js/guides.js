@@ -88,7 +88,7 @@ const closed = () => { try { return JSON.parse(localStorage.getItem(key)) ?? {};
 export function guide(view) {
   const g = G[view];
   if (!g) return "";
-  const open = !closed()[view];
+  const open = !closed()[view] && !matchMedia("(max-width: 760px)").matches;
   return `<details class="guide" data-guide="${view}"${open ? " open" : ""}>
   <summary><span class="guide-icon" aria-hidden="true">?</span>這個功能是什麼？能幫你得到什麼？</summary>
   <div class="guide-body">

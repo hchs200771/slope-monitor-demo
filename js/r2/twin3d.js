@@ -84,7 +84,7 @@ export function mountTwin3D(container, ctx, opts = {}) {
   const hud = $('.r2-t3-hud'), tip = $('.r2-t3-tip'), loadEl = $('.r2-t3-load'), panel = $('.r2-t3-panel');
 
   let dead = false, C = null, viewer = null, handler = null, rafId = 0, unsub = null, glRef = null;
-  let epoch = 0, mode = 'elev', tool = null, tpts = [], tempEnts = [], flight = null, selected = null;
+  let epoch = 0, mode = ctx.project.id === 'mrt' ? 'rgb' : 'elev', tool = null, tpts = [], tempEnts = [], flight = null, selected = null;
   const charts = new Set();
   const reg = {}; // layer key -> [fn(on, op)]
   const lstate = Object.fromEntries(LAYERS.map(l => [l.k, { on: !!l.on, op: 1 }]));
@@ -636,7 +636,7 @@ export function mountTwin3D(container, ctx, opts = {}) {
     for (let i = 0; i <= n; i++) { const t = i / n, x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t; X.push((dist * t).toFixed(0)); h0.push(+surf(x, y, 0).toFixed(3)); h1.push(+surf(x, y, e2).toFixed(3)); dc.push(+dzmm(x, y, e2).toFixed(1)); }
     if (profChart) { charts.delete(profChart); profChart.dispose(); }
     profChart = mkChart(el);
-    profChart.setOption({ legend: { top: 0, textStyle: { fontSize: 11 } }, tooltip: { trigger: 'axis' }, grid: { left: 46, right: 44, top: 30, bottom: 24 }, xAxis: { type: 'category', data: X, name: 'm', nameGap: 4 },
+    profChart.setOption({ legend: { top: 0, textStyle: { fontSize: 11 } }, tooltip: { trigger: 'axis' }, grid: { left: 46, right: 44, top: 48, bottom: 24 }, xAxis: { type: 'category', data: X, name: 'm', nameGap: 4 },
       yAxis: [{ type: 'value', scale: true, name: '高程 m' }, { type: 'value', name: 'mm', splitLine: { show: false } }],
       series: [{ name: '基準期', type: 'line', showSymbol: false, data: h0, lineStyle: { width: 1.5 } }, { name: ['', '第2期', '第3期'][e2], type: 'line', showSymbol: false, data: h1, lineStyle: { width: 1.5 } },
         { name: '變化量 mm', type: 'bar', yAxisIndex: 1, data: dc, itemStyle: { color: '#eb575788' } }] });
