@@ -4,7 +4,7 @@
   const HOUR = 3_600_000;
   const STATUSES = [
     { id: "normal", label: "正常", color: "#1aa574" },
-    { id: "watch", label: "注意", color: "#e5ab24" },
+    { id: "watch", label: "預警", color: "#e5ab24" },
     { id: "warning", label: "警戒", color: "#ed813d" },
     { id: "action", label: "行動", color: "#dc4b58" },
     { id: "offline", label: "離線", color: "#8c99ab" },
